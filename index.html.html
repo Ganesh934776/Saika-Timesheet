@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Saika Technologies Inc — Timesheet System</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0d14;
+    --surface: #111520;
+    --surface2: #161b2a;
+    --border: rgba(99,179,237,0.12);
+    --accent: #3b82f6;
+    --accent2: #06b6d4;
+    --gold: #f59e0b;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --danger: #ef4444;
+    --success: #10b981;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; overflow-x:hidden; }
+  body::before { content:''; position:fixed; inset:0; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E"); pointer-events:none; z-index:0; opacity:.4; }
+  .orb { position:fixed; border-radius:50%; filter:blur(120px); pointer-events:none; z-index:0; }
+  .orb1 { width:600px; height:600px; background:radial-gradient(circle, rgba(59,130,246,0.15) 0%, transparent 70%); top:-200px; right:-100px; }
+  .orb2 { width:400px; height:400px; background:radial-gradient(circle, rgba(6,182,212,0.1) 0%, transparent 70%); bottom:-100px; left:-100px; }
+
+  .page { position:fixed; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; z-index:10; padding:20px; overflow-y:auto; }
+  .page.active { display:flex; animation:fadeIn .4s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+  .logo { font-family:'Syne',sans-serif; font-weight:800; font-size:1.1rem; letter-spacing:.08em; text-transform:uppercase; }
+  .logo span { color:var(--accent); }
+
+  .auth-card { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:40px; width:100%; max-width:440px; backdrop-filter:blur(20px); }
+  .auth-card h2 { font-family:'Syne',sans-serif; font-size:1.6rem; font-weight:700; margin-bottom:6px; }
+  .auth-card p { color:var(--muted); font-size:.9rem; margin-bottom:28px; }
+
+  .form-group { margin-bottom:18px; }
+  .form-group label { display:block; font-size:.82rem; font-weight:500; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:8px; }
+  .form-group input, .form-group select { width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:12px 16px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:.95rem; outline:none; transition:border-color .2s; }
+  .form-group input:focus, .form-group select:focus { border-color:var(--accent); }
+  .form-group select option { background:var(--surface2); }
+  .form-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+
+  .btn { width:100%; padding:13px; border:none; border-radius:10px; font-family:'Syne',sans-serif; font-weight:700; font-size:.95rem; cursor:pointer; transition:all .2s; letter-spacing:.04em; }
+  .btn-primary { background:linear-gradient(135deg, var(--accent), var(--accent2)); color:#fff; }
+  .btn-primary:hover { opacity:.88; transform:translateY(-1px); }
+  .btn-secondary { background:transparent; border:1px solid var(--border); color:var(--text); margin-top:10px; }
+  .btn-secondary:hover { border-color:var(--accent); color:var(--accent); }
+  .err { background:rgba(239,68,68,.1); border:1px solid rgba(239,68,68,.3); border-radius:8px; padding:10px 14px; font-size:.85rem; color:#fca5a5; margin-bottom:14px; display:none; }
+  .info { background:rgba(59,130,246,.1); border:1px solid rgba(59,130,246,.3); border-radius:8px; padding:10px 14px; font-size:.85rem; color:#93c5fd; margin-bottom:14px; display:none; }
+
+  /* LOADING */
+  .loading-overlay { position:fixed; inset:0; background:var(--bg); display:flex; align-items:center; justify-content:center; z-index:999; flex-direction:column; gap:16px; }
+  .spinner { width:40px; height:40px; border:3px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin .7s linear infinite; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  .loading-text { font-family:'Syne',sans-serif; font-size:.9rem; color:var(--muted); }
+
+  /* DASHBOARD */
+  #dashboard { display:none; flex-direction:column; min-height:100vh; z-index:10; }
+  #dashboard.active { display:flex; }
+  .topbar { background:var(--surface); border-bottom:1px solid var(--border); padding:0 28px; height:64px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:100; }
+  .topbar-right { display:flex; align-items:center; gap:16px; }
+  .avatar { width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg,var(--accent),var(--accent2)); display:flex; align-items:center; justify-content:center; font-family:'Syne',sans-serif; font-weight:700; font-size:.85rem; }
+  .layout { display:flex; flex:1; }
+  .sidebar { width:220px; background:var(--surface); border-right:1px solid var(--border); padding:24px 0; display:flex; flex-direction:column; gap:4px; }
+  .nav-item { display:flex; align-items:center; gap:12px; padding:11px 20px; font-size:.88rem; color:var(--muted); cursor:pointer; border-left:3px solid transparent; transition:all .2s; }
+  .nav-item:hover { background:var(--surface2); color:var(--text); }
+  .nav-item.active { color:var(--accent); border-left-color:var(--accent); background:rgba(59,130,246,.06); }
+  .nav-label { font-weight:500; }
+  .main { flex:1; padding:28px; overflow-y:auto; }
+  .page-title { font-family:'Syne',sans-serif; font-size:1.4rem; font-weight:700; margin-bottom:6px; }
+  .page-sub { color:var(--muted); font-size:.88rem; margin-bottom:24px; }
+
+  /* EMPLOYEE CARD */
+  .emp-card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:28px; position:relative; overflow:hidden; }
+  .emp-card::before { content:''; position:absolute; top:0; left:0; right:0; height:4px; background:linear-gradient(90deg,var(--accent),var(--accent2)); }
+  .emp-card-header { display:flex; align-items:center; gap:18px; margin-bottom:24px; }
+  .emp-avatar-lg { width:64px; height:64px; border-radius:14px; background:linear-gradient(135deg,var(--accent),var(--accent2)); display:flex; align-items:center; justify-content:center; font-family:'Syne',sans-serif; font-weight:800; font-size:1.4rem; flex-shrink:0; }
+  .emp-name { font-family:'Syne',sans-serif; font-weight:700; font-size:1.2rem; }
+  .emp-designation { color:var(--accent2); font-size:.85rem; margin-top:2px; }
+  .role-badge { display:inline-block; background:rgba(245,158,11,.12); color:var(--gold); border:1px solid rgba(245,158,11,.25); border-radius:20px; padding:3px 12px; font-size:.78rem; font-weight:600; letter-spacing:.04em; text-transform:uppercase; margin-top:4px; }
+  .emp-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .emp-field { background:var(--surface2); border-radius:10px; padding:12px 16px; }
+  .emp-field-label { font-size:.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px; }
+  .emp-field-value { font-size:.9rem; font-weight:500; word-break:break-all; }
+  .edit-btn { position:absolute; top:20px; right:20px; background:transparent; border:1px solid var(--border); border-radius:8px; padding:6px 14px; color:var(--muted); font-size:.8rem; cursor:pointer; font-family:'DM Sans',sans-serif; transition:all .2s; }
+  .edit-btn:hover { border-color:var(--accent); color:var(--accent); }
+
+  /* TABLE */
+  .table-wrap { background:var(--surface); border:1px solid var(--border); border-radius:16px; overflow:hidden; }
+  .table-head { display:flex; align-items:center; justify-content:space-between; padding:18px 24px; border-bottom:1px solid var(--border); }
+  .table-head h3 { font-family:'Syne',sans-serif; font-size:1rem; font-weight:700; }
+  .btn-sm { padding:8px 16px; font-size:.82rem; border:none; border-radius:8px; cursor:pointer; font-family:'Syne',sans-serif; font-weight:600; transition:all .2s; }
+  .btn-sm-primary { background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; }
+  .btn-sm-primary:hover { opacity:.85; }
+  table { width:100%; border-collapse:collapse; }
+  th { padding:12px 20px; text-align:left; font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600; border-bottom:1px solid var(--border); background:var(--surface2); }
+  td { padding:14px 20px; font-size:.88rem; border-bottom:1px solid rgba(99,179,237,.05); }
+  tr:last-child td { border-bottom:none; }
+  tr:hover td { background:rgba(59,130,246,.03); }
+  .status-badge { display:inline-block; padding:3px 10px; border-radius:20px; font-size:.75rem; font-weight:600; }
+  .status-present { background:rgba(16,185,129,.12); color:var(--success); border:1px solid rgba(16,185,129,.2); }
+  .status-absent { background:rgba(239,68,68,.1); color:var(--danger); border:1px solid rgba(239,68,68,.2); }
+  .action-btns { display:flex; gap:8px; }
+  .btn-icon { background:transparent; border:1px solid var(--border); border-radius:6px; padding:5px 10px; color:var(--muted); cursor:pointer; font-size:.8rem; transition:all .2s; }
+  .btn-icon:hover { border-color:var(--accent); color:var(--accent); }
+  .btn-icon.del:hover { border-color:var(--danger); color:var(--danger); }
+
+  /* EMPLOYEES GRID */
+  .employees-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; }
+  .emp-mini-card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:20px; display:flex; align-items:center; gap:14px; position:relative; }
+  .emp-mini-card:hover { border-color:rgba(59,130,246,.3); }
+  .emp-mini-info { flex:1; }
+  .emp-mini-name { font-family:'Syne',sans-serif; font-weight:700; font-size:.95rem; }
+  .emp-mini-id { font-size:.8rem; color:var(--muted); }
+  .emp-mini-role { font-size:.78rem; color:var(--accent2); margin-top:3px; }
+  .emp-mini-actions { display:flex; flex-direction:column; gap:6px; }
+
+  /* MODAL */
+  .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.7); backdrop-filter:blur(6px); z-index:200; display:none; align-items:center; justify-content:center; padding:20px; }
+  .modal-overlay.open { display:flex; animation:fadeIn .2s ease; }
+  .modal { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:32px; width:100%; max-width:500px; max-height:90vh; overflow-y:auto; }
+  .modal h3 { font-family:'Syne',sans-serif; font-size:1.2rem; font-weight:700; margin-bottom:20px; }
+  .modal-actions { display:flex; gap:10px; margin-top:20px; }
+  .modal-actions .btn { flex:1; }
+
+  /* UTILS */
+  .stat-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:14px; margin-bottom:24px; }
+  .stat-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:18px; }
+  .stat-card-label { font-size:.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+  .stat-card-value { font-family:'Syne',sans-serif; font-size:1.6rem; font-weight:800; margin-top:6px; }
+  .stat-card-value.blue { color:var(--accent); }
+  .stat-card-value.cyan { color:var(--accent2); }
+  .stat-card-value.green { color:var(--success); }
+  .clock-in-btn { background:linear-gradient(135deg,var(--success),#059669); border:none; border-radius:10px; padding:11px 22px; color:#fff; font-family:'Syne',sans-serif; font-weight:700; font-size:.88rem; cursor:pointer; transition:all .2s; }
+  .clock-in-btn:hover { opacity:.88; }
+  .clock-out-btn { background:linear-gradient(135deg,var(--danger),#dc2626); border:none; border-radius:10px; padding:11px 22px; color:#fff; font-family:'Syne',sans-serif; font-weight:700; font-size:.88rem; cursor:pointer; transition:all .2s; }
+  .empty-state { text-align:center; padding:40px 20px; color:var(--muted); font-size:.9rem; }
+  .greeting { font-family:'Syne',sans-serif; font-size:.9rem; color:var(--muted); }
+  .logout-btn { background:transparent; border:1px solid var(--border); border-radius:8px; padding:7px 14px; color:var(--muted); font-size:.8rem; cursor:pointer; font-family:'DM Sans',sans-serif; transition:all .2s; }
+  .logout-btn:hover { border-color:var(--danger); color:var(--danger); }
+  .online-dot { width:8px; height:8px; border-radius:50%; background:var(--success); display:inline-block; margin-right:6px; box-shadow:0 0 6px var(--success); }
+  .status-pending { background:rgba(245,158,11,.12); color:var(--gold); border:1px solid rgba(245,158,11,.25); }
+  .status-approved { background:rgba(16,185,129,.12); color:var(--success); border:1px solid rgba(16,185,129,.2); }
+  .status-rejected { background:rgba(239,68,68,.1); color:var(--danger); border:1px solid rgba(239,68,68,.2); }
+  .leave-card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:14px; position:relative; }
+  .leave-card:hover { border-color:rgba(59,130,246,.3); }
+  .leave-card-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  .leave-card-name { font-family:'Syne',sans-serif; font-weight:700; font-size:1rem; }
+  .leave-card-id { font-size:.8rem; color:var(--muted); margin-top:2px; }
+  .leave-card-reason { font-size:.88rem; color:var(--text); background:var(--surface2); border-radius:8px; padding:10px 14px; margin:10px 0; line-height:1.5; }
+  .leave-card-dates { display:flex; gap:16px; flex-wrap:wrap; }
+  .leave-date-box { background:var(--surface2); border-radius:8px; padding:8px 14px; }
+  .leave-date-label { font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+  .leave-date-val { font-size:.88rem; font-weight:500; margin-top:2px; }
+  .approve-btn { background:linear-gradient(135deg,var(--success),#059669); border:none; border-radius:8px; padding:7px 16px; color:#fff; font-family:'Syne',sans-serif; font-weight:600; font-size:.8rem; cursor:pointer; transition:all .2s; }
+  .approve-btn:hover { opacity:.85; }
+  .reject-btn { background:linear-gradient(135deg,var(--danger),#dc2626); border:none; border-radius:8px; padding:7px 16px; color:#fff; font-family:'Syne',sans-serif; font-weight:600; font-size:.8rem; cursor:pointer; transition:all .2s; }
+  .reject-btn:hover { opacity:.85; }
+  .leave-actions { display:flex; gap:8px; margin-top:12px; }
+  .leave-type-badge { display:inline-block; background:rgba(59,130,246,.12); color:var(--accent); border:1px solid rgba(59,130,246,.2); border-radius:20px; padding:3px 12px; font-size:.75rem; font-weight:600; text-transform:uppercase; }
+</style>
+</head>
+<body>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<!-- LOADING -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="loading-text">Connecting to Saika Technologies...</div>
+</div>
+
+<!-- LOGIN PAGE -->
+<div class="page" id="loginPage">
+  <div style="margin-bottom:28px;text-align:center;">
+    <div class="logo">Saika <span>Technologies</span> Inc</div>
+    <div style="font-size:.78rem;color:var(--muted);margin-top:4px;">Timesheet Management System</div>
+  </div>
+  <div class="auth-card">
+    <h2>Welcome Back</h2>
+    <p>Sign in with your Employee credentials</p>
+    <div class="err" id="loginErr"></div>
+    <div class="form-group">
+      <label>Employee Name (Username)</label>
+      <input type="text" id="loginName" placeholder="Enter your full name" />
+    </div>
+    <div class="form-group">
+      <label>Employee ID (Password)</label>
+      <input type="password" id="loginId" placeholder="Enter your Employee ID" />
+    </div>
+    <button class="btn btn-primary" onclick="doLogin()">Sign In</button>
+    <button class="btn btn-secondary" onclick="showPage('registerPage')">New Employee? Register Here</button>
+  </div>
+</div>
+
+<!-- REGISTER PAGE -->
+<div class="page" id="registerPage">
+  <div style="margin-bottom:28px;text-align:center;">
+    <div class="logo">Saika <span>Technologies</span> Inc</div>
+    <div style="font-size:.78rem;color:var(--muted);margin-top:4px;">First Time Registration</div>
+  </div>
+  <div class="auth-card" style="max-width:520px;">
+    <h2>Create Account</h2>
+    <p>Fill in your details to register. Your Name & Employee ID will be your login credentials.</p>
+    <div class="err" id="regErr"></div>
+    <div class="info" id="regInfo"></div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Full Name *</label>
+        <input type="text" id="regName" placeholder="John Doe" />
+      </div>
+      <div class="form-group">
+        <label>Employee ID *</label>
+        <input type="text" id="regId" placeholder="EMP001" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Designation *</label>
+        <input type="text" id="regDesig" placeholder="Software Engineer" />
+      </div>
+      <div class="form-group">
+        <label>Role *</label>
+        <select id="regRole">
+          <option value="">Select Role</option>
+          <option value="Admin">Admin</option>
+          <option value="Manager">Manager</option>
+          <option value="Developer">Developer</option>
+          <option value="Designer">Designer</option>
+          <option value="QA Engineer">QA Engineer</option>
+          <option value="HR">HR</option>
+          <option value="DevOps">DevOps</option>
+          <option value="Employee">Employee</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Email Address *</label>
+      <input type="email" id="regEmail" placeholder="john.doe@saika.com" />
+    </div>
+    <div class="form-group">
+      <label>Contact Number *</label>
+      <input type="text" id="regContact" placeholder="+91 934 776 1336" />
+    </div>
+    <button class="btn btn-primary" id="regBtn" onclick="doRegister()">Register & Sign In</button>
+    <button class="btn btn-secondary" onclick="showPage('loginPage')">Already registered? Sign In</button>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard">
+  <div class="topbar">
+    <div class="logo">Saika <span>Technologies</span> Inc</div>
+    <div class="topbar-right">
+      <span style="font-size:.8rem;color:var(--success);"><span class="online-dot"></span>Live</span>
+      <span class="greeting" id="topbarGreeting"></span>
+      <div class="avatar" id="topbarAvatar">S</div>
+      <button class="logout-btn" onclick="doLogout()">Sign Out</button>
+    </div>
+  </div>
+  <div class="layout">
+    <div class="sidebar">
+      <div class="nav-item active" onclick="showSection('overview')" id="nav-overview">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1" stroke-width="2"/><rect x="14" y="3" width="7" height="7" rx="1" stroke-width="2"/><rect x="3" y="14" width="7" height="7" rx="1" stroke-width="2"/><rect x="14" y="14" width="7" height="7" rx="1" stroke-width="2"/></svg>
+        <span class="nav-label">Overview</span>
+      </div>
+      <div class="nav-item" onclick="showSection('profile')" id="nav-profile">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" stroke-width="2"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-width="2" stroke-linecap="round"/></svg>
+        <span class="nav-label">Profiles</span>
+      </div>
+      <div class="nav-item" onclick="showSection('timesheet')" id="nav-timesheet">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" stroke-width="2"/><path d="M16 2v4M8 2v4M3 10h18" stroke-width="2" stroke-linecap="round"/></svg>
+        <span class="nav-label">Timesheet</span>
+      </div>
+      <div class="nav-item" onclick="showSection('employees')" id="nav-employees" style="display:none">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4" stroke-width="2"/><path d="M2 20c0-3.3 3.1-6 7-6s7 2.7 7 6" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="7" r="3" stroke-width="2"/><path d="M22 20c0-2.8-2.2-5-5-5" stroke-width="2" stroke-linecap="round"/></svg>
+        <span class="nav-label">Employees</span>
+      </div>
+      <div class="nav-item" onclick="showSection('leaves')" id="nav-leaves">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="nav-label">Leaves</span>
+      </div>
+    </div>
+    <div class="main" id="mainContent"></div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<!-- FIREBASE SDK -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import { getFirestore, collection, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBBcmTycRBWv9kCmP4u0Ge0qUKnvbnggr0",
+  authDomain: "saika-timesheet.firebaseapp.com",
+  projectId: "saika-timesheet",
+  storageBucket: "saika-timesheet.firebasestorage.app",
+  messagingSenderId: "796588345613",
+  appId: "1:796588345613:web:d43edd04af0c793f944844",
+  measurementId: "G-HGTF3VF08R"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+// ========== STATE ==========
+let currentUser = null;
+let employees = [];
+let timesheets = [];
+let leaves = [];
+let clockedIn = false;
+let clockInTime = null;
+let unsubEmployees = null;
+let unsubTimesheets = null;
+let unsubLeaves = null;
+
+// ========== REALTIME LISTENERS ==========
+function startListeners() {
+  // Listen to employees
+  unsubEmployees = onSnapshot(collection(db, 'employees'), snap => {
+    employees = snap.docs.map(d => ({ docId: d.id, ...d.data() }));
+    refreshCurrentSection();
+  });
+  // Listen to timesheets
+  unsubTimesheets = onSnapshot(query(collection(db, 'timesheets'), orderBy('date', 'desc')), snap => {
+    timesheets = snap.docs.map(d => ({ docId: d.id, ...d.data() }));
+    refreshCurrentSection();
+  });
+  // Listen to leaves
+  unsubLeaves = onSnapshot(query(collection(db, 'leaves'), orderBy('appliedOn', 'desc')), snap => {
+    leaves = snap.docs.map(d => ({ docId: d.id, ...d.data() }));
+    refreshCurrentSection();
+  });
+}
+
+function stopListeners() {
+  if(unsubEmployees) unsubEmployees();
+  if(unsubTimesheets) unsubTimesheets();
+  if(unsubLeaves) unsubLeaves();
+}
+
+function refreshCurrentSection() {
+  const active = document.querySelector('.nav-item.active');
+  if(!active || !currentUser) return;
+  const id = active.id.replace('nav-','');
+  const main = document.getElementById('mainContent');
+  if(id==='overview') renderOverview(main);
+  else if(id==='profile') renderProfile(main);
+  else if(id==='timesheet') renderTimesheet(main);
+  else if(id==='employees') renderEmployees(main);
+  else if(id==='leaves') renderLeaves(main);
+}
+
+// ========== INIT ==========
+window.addEventListener('load', async () => {
+  // hide loading after firebase init
+  setTimeout(() => {
+    document.getElementById('loadingOverlay').style.display = 'none';
+    showPage('loginPage');
+  }, 1200);
+});
+
+// ========== AUTH ==========
+window.showPage = function(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+window.doLogin = async function() {
+  const name = document.getElementById('loginName').value.trim();
+  const eid  = document.getElementById('loginId').value.trim();
+  const err  = document.getElementById('loginErr');
+  if(!name||!eid){ showErr(err,'Please enter both fields.'); return; }
+  const loginBtn = document.querySelector('#loginPage .btn-primary');
+  loginBtn.textContent = 'Signing in...';
+  loginBtn.disabled = true;
+  try {
+    const snap = await getDocs(collection(db,'employees'));
+    const emp = snap.docs.map(d=>({docId:d.id,...d.data()})).find(e=>
+      e.name.toLowerCase()===name.toLowerCase() && e.id===eid
+    );
+    if(!emp){
+      showErr(err,'Invalid credentials. Please register first or check your details.');
+      loginBtn.textContent = 'Sign In';
+      loginBtn.disabled = false;
+      return;
+    }
+    err.style.display='none';
+    currentUser = emp;
+    loginBtn.textContent = 'Sign In';
+    loginBtn.disabled = false;
+    openDashboard();
+  } catch(e) {
+    showErr(err, 'Connection error: ' + e.message);
+    loginBtn.textContent = 'Sign In';
+    loginBtn.disabled = false;
+  }
+}
+
+window.doRegister = async function() {
+  const name    = document.getElementById('regName').value.trim();
+  const eid     = document.getElementById('regId').value.trim();
+  const desig   = document.getElementById('regDesig').value.trim();
+  const role    = document.getElementById('regRole').value;
+  const email   = document.getElementById('regEmail').value.trim();
+  const contact = document.getElementById('regContact').value.trim();
+  const err  = document.getElementById('regErr');
+  const info = document.getElementById('regInfo');
+  if(!name||!eid||!desig||!role||!email||!contact){ showErr(err,'All fields are required.'); return; }
+  const btn = document.getElementById('regBtn');
+  btn.textContent = 'Registering...';
+  btn.disabled = true;
+  function reset() {
+    btn.textContent = 'Register & Sign In';
+    btn.disabled = false;
+  }
+  try {
+    const snap = await getDocs(collection(db,'employees'));
+    const existing = snap.docs.map(d=>d.data());
+    if(existing.find(e=>e.id===eid)){ showErr(err,'Employee ID already registered.'); reset(); return; }
+    if(existing.find(e=>e.name.toLowerCase()===name.toLowerCase())){ showErr(err,'Employee Name already registered.'); reset(); return; }
+    const emp = { name, id:eid, designation:desig, role, email, contact, joined: new Date().toISOString() };
+    await setDoc(doc(db,'employees', eid), emp);
+    err.style.display='none';
+    currentUser = { docId: eid, ...emp };
+    reset();
+    openDashboard();
+  } catch(e) {
+    console.error('Registration error:', e);
+    showErr(err, 'Registration failed: ' + e.message);
+    reset();
+  }
+}
+
+window.doLogout = function() {
+  stopListeners();
+  currentUser=null; clockedIn=false; clockInTime=null;
+  document.getElementById('dashboard').classList.remove('active');
+  showPage('loginPage');
+  document.getElementById('loginName').value='';
+  document.getElementById('loginId').value='';
+}
+
+function openDashboard() {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('dashboard').classList.add('active');
+  document.getElementById('topbarGreeting').textContent = 'Hello, '+currentUser.name.split(' ')[0];
+  document.getElementById('topbarAvatar').textContent = currentUser.name[0].toUpperCase();
+  const isPrivileged = ['Admin','Manager','HR'].includes(currentUser.role);
+  document.getElementById('nav-employees').style.display = isPrivileged ? 'flex' : 'none';
+  startListeners();
+  showSection('overview');
+}
+
+// ========== SECTIONS ==========
+window.showSection = function(sec) {
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const nav = document.getElementById('nav-'+sec);
+  if(nav) nav.classList.add('active');
+  const main = document.getElementById('mainContent');
+  if(sec==='overview') renderOverview(main);
+  else if(sec==='profile') renderProfile(main);
+  else if(sec==='timesheet') renderTimesheet(main);
+  else if(sec==='employees') renderEmployees(main);
+  else if(sec==='leaves') renderLeaves(main);
+}
+
+// ========== OVERVIEW ==========
+function renderOverview(main) {
+  const mySheets = timesheets.filter(t=>t.empId===currentUser.id);
+  const today = new Date().toDateString();
+  const todaySheet = mySheets.find(t=>new Date(t.date).toDateString()===today);
+  const totalHours = mySheets.reduce((a,t)=>a+(parseFloat(t.totalHours)||0),0).toFixed(1);
+  const isPrivileged = ['Admin','Manager','HR'].includes(currentUser.role);
+  main.innerHTML = `
+    <div class="page-title">Dashboard Overview</div>
+    <div class="page-sub">Welcome back, ${currentUser.name}</div>
+    <div class="stat-cards">
+      <div class="stat-card"><div class="stat-card-label">My Total Hours</div><div class="stat-card-value blue">${totalHours}h</div></div>
+      <div class="stat-card"><div class="stat-card-label">Days Logged</div><div class="stat-card-value cyan">${mySheets.length}</div></div>
+      <div class="stat-card"><div class="stat-card-label">Today Status</div><div class="stat-card-value green" style="font-size:1.1rem;margin-top:10px">${todaySheet?'✅ Logged':'⏳ Pending'}</div></div>
+      ${isPrivileged?`<div class="stat-card"><div class="stat-card-label">Total Employees</div><div class="stat-card-value" style="color:var(--gold)">${employees.length}</div></div>`:''}
+    </div>
+    <div style="display:flex;gap:12px;margin-bottom:24px;align-items:center;">
+      ${!clockedIn
+        ? `<button class="clock-in-btn" onclick="clockIn()">⏱ Clock In</button>`
+        : `<button class="clock-out-btn" onclick="clockOut()">⏹ Clock Out</button>
+           <span style="color:var(--muted);font-size:.85rem;">Clocked in at ${clockInTime}</span>`}
+    </div>
+  `;
+}
+
+window.clockIn = async function() {
+  const now = new Date();
+  clockedIn = true;
+  clockInTime = now.toLocaleTimeString();
+  const entry = {
+    empId: currentUser.id, empName: currentUser.name, empDesig: currentUser.designation,
+    empRole: currentUser.role, empEmail: currentUser.email, empContact: currentUser.contact,
+    date: now.toISOString(), loginTime: clockInTime, logoutTime: null, totalHours: null
+  };
+  const docId = currentUser.id + '_' + now.getTime();
+  await setDoc(doc(db,'timesheets',docId), entry);
+  showSection('overview');
+}
+
+window.clockOut = async function() {
+  const now = new Date();
+  const logoutTime = now.toLocaleTimeString();
+  const today = new Date().toDateString();
+  const entry = timesheets.find(t=>t.empId===currentUser.id && new Date(t.date).toDateString()===today && !t.logoutTime);
+  if(entry) {
+    const total = calcHours(entry.loginTime, logoutTime);
+    await updateDoc(doc(db,'timesheets',entry.docId), { logoutTime, totalHours: total });
+  }
+  clockedIn=false; clockInTime=null;
+  showSection('overview');
+}
+
+// ========== PROFILES ==========
+function renderProfile(main) {
+  const isPrivileged = ['Admin','Manager','HR'].includes(currentUser.role);
+  const visibleEmps = isPrivileged ? employees : employees.filter(e=>e.id===currentUser.id);
+  main.innerHTML = `
+    <div class="page-title">Profiles</div>
+    <div class="page-sub">${isPrivileged?'All registered employee profiles':'Your employee profile'}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:20px;">
+      ${visibleEmps.length===0?'<div class="empty-state">No profiles found.</div>':visibleEmps.map(u=>`
+        <div class="emp-card" style="max-width:100%">
+          ${u.id===currentUser.id?`<button class="edit-btn" onclick="editProfile()">✏ Edit</button>`:''}
+          <div class="emp-card-header">
+            <div class="emp-avatar-lg">${u.name[0].toUpperCase()}</div>
+            <div>
+              <div class="emp-name">${u.name}</div>
+              <div class="emp-designation">${u.designation}</div>
+              <div class="role-badge">${u.role}</div>
+            </div>
+          </div>
+          <div class="emp-grid">
+            <div class="emp-field"><div class="emp-field-label">Employee ID</div><div class="emp-field-value">${u.id}</div></div>
+            <div class="emp-field"><div class="emp-field-label">Designation</div><div class="emp-field-value">${u.designation}</div></div>
+            <div class="emp-field"><div class="emp-field-label">Email</div><div class="emp-field-value">${u.email||'—'}</div></div>
+            <div class="emp-field"><div class="emp-field-label">Contact</div><div class="emp-field-value">${u.contact||'—'}</div></div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+window.editProfile = function() {
+  const u = currentUser;
+  openModal(`
+    <h3>Edit My Profile</h3>
+    <div class="form-group"><label>Full Name</label><input id="ep_name" value="${u.name}"/></div>
+    <div class="form-group"><label>Designation</label><input id="ep_desig" value="${u.designation}"/></div>
+    <div class="form-group"><label>Email</label><input id="ep_email" value="${u.email}"/></div>
+    <div class="form-group"><label>Contact</label><input id="ep_contact" value="${u.contact}"/></div>
+    <div class="form-group"><label>Role</label>
+      <select id="ep_role">
+        ${['Admin','Manager','Developer','Designer','QA Engineer','HR','DevOps','Employee'].map(r=>`<option value="${r}" ${r===u.role?'selected':''}>${r}</option>`).join('')}
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveProfile()">Save Changes</button>
+    </div>
+  `);
+}
+
+window.saveProfile = async function() {
+  const updates = {
+    name: document.getElementById('ep_name').value.trim()||currentUser.name,
+    designation: document.getElementById('ep_desig').value.trim()||currentUser.designation,
+    email: document.getElementById('ep_email').value.trim(),
+    contact: document.getElementById('ep_contact').value.trim(),
+    role: document.getElementById('ep_role').value
+  };
+  await updateDoc(doc(db,'employees',currentUser.id), updates);
+  currentUser = { ...currentUser, ...updates };
+  document.getElementById('topbarGreeting').textContent = 'Hello, '+currentUser.name.split(' ')[0];
+  closeModal();
+}
+
+// ========== TIMESHEET ==========
+function renderTimesheet(main) {
+  const isPrivileged = ['Admin','Manager','HR'].includes(currentUser.role);
+  const sheets = isPrivileged ? timesheets : timesheets.filter(t=>t.empId===currentUser.id);
+  main.innerHTML = `
+    <div class="page-title">Timesheet</div>
+    <div class="page-sub">${isPrivileged?'All employee attendance & work hours':'Your attendance & work hours'}</div>
+    <div class="table-wrap">
+      <div class="table-head">
+        <h3>${isPrivileged?'All Timesheets':'My Timesheets'}</h3>
+        <button class="btn-sm btn-sm-primary" onclick="addManualEntry()">+ Add Entry</button>
+      </div>
+      <div style="overflow-x:auto">
+      <table>
+        <thead><tr>
+          <th>Employee</th><th>Employee ID</th><th>Designation</th><th>Role</th><th>Email</th><th>Contact</th>
+          <th>Date</th><th>Login Time</th><th>Logout Time</th><th>Total Hours</th><th>Status</th><th>Actions</th>
+        </tr></thead>
+        <tbody>
+          ${sheets.length===0
+            ?`<tr><td colspan="12"><div class="empty-state">No timesheet records found.</div></td></tr>`
+            :sheets.map(t=>`
+            <tr>
+              <td><strong>${t.empName}</strong></td>
+              <td>${t.empId}</td>
+              <td>${t.empDesig||'—'}</td>
+              <td>${t.empRole||'—'}</td>
+              <td>${t.empEmail||'—'}</td>
+              <td>${t.empContact||'—'}</td>
+              <td>${new Date(t.date).toLocaleDateString()}</td>
+              <td>${t.loginTime}</td>
+              <td>${t.logoutTime||'<span style="color:var(--accent2)">Active</span>'}</td>
+              <td>${t.totalHours?t.totalHours+'h':'<span style="color:var(--muted)">—</span>'}</td>
+              <td><span class="status-badge ${t.logoutTime?'status-present':'status-absent'}">${t.logoutTime?'Complete':'Active'}</span></td>
+              <td><div class="action-btns">
+                <button class="btn-icon" onclick="editEntry('${t.docId}','${t.loginTime}','${t.logoutTime||''}')">✏</button>
+                <button class="btn-icon del" onclick="delEntry('${t.docId}')">✕</button>
+              </div></td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  `;
+}
+
+window.addManualEntry = function() {
+  openModal(`
+    <h3>Add Timesheet Entry</h3>
+    <div class="form-row">
+      <div class="form-group"><label>Employee Name</label><input id="ae_name" value="${currentUser.name}"/></div>
+      <div class="form-group"><label>Employee ID</label><input id="ae_id" value="${currentUser.id}"/></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Date</label><input type="date" id="ae_date" value="${new Date().toISOString().slice(0,10)}"/></div>
+      <div class="form-group"><label>Login Time</label><input type="time" id="ae_login"/></div>
+    </div>
+    <div class="form-group"><label>Logout Time</label><input type="time" id="ae_logout"/></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveManualEntry()">Add Entry</button>
+    </div>
+  `);
+}
+
+window.saveManualEntry = async function() {
+  const empName = document.getElementById('ae_name').value.trim();
+  const empId   = document.getElementById('ae_id').value.trim();
+  const date    = document.getElementById('ae_date').value;
+  const login   = document.getElementById('ae_login').value;
+  const logout  = document.getElementById('ae_logout').value;
+  const emp = employees.find(e=>e.id===empId)||currentUser;
+  let total = null;
+  if(login&&logout) {
+    const [lh,lm]=login.split(':').map(Number);
+    const [oh,om]=logout.split(':').map(Number);
+    let diff=((oh*60+om)-(lh*60+lm))/60;
+    if(diff<0) diff+=24;
+    total=diff.toFixed(2);
+  }
+  const entry = {
+    empId, empName, empDesig:emp.designation||'', empRole:emp.role||'',
+    empEmail:emp.email||'', empContact:emp.contact||'',
+    date: new Date(date).toISOString(),
+    loginTime: login?formatTime12(login):'',
+    logoutTime: logout?formatTime12(logout):null,
+    totalHours: total
+  };
+  const docId = empId+'_'+Date.now();
+  await setDoc(doc(db,'timesheets',docId), entry);
+  closeModal();
+}
+
+window.editEntry = function(docId, loginTime, logoutTime) {
+  openModal(`
+    <h3>Edit Entry</h3>
+    <div class="form-group"><label>Login Time</label><input type="time" id="ee_login" value="${to24(loginTime)}"/></div>
+    <div class="form-group"><label>Logout Time</label><input type="time" id="ee_logout" value="${logoutTime?to24(logoutTime):''}"/></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveEdit('${docId}')">Save</button>
+    </div>
+  `);
+}
+
+window.saveEdit = async function(docId) {
+  const login  = document.getElementById('ee_login').value;
+  const logout = document.getElementById('ee_logout').value;
+  const updates = {};
+  if(login)  updates.loginTime  = formatTime12(login);
+  if(logout) updates.logoutTime = formatTime12(logout);
+  if(login&&logout) {
+    const [lh,lm]=login.split(':').map(Number);
+    const [oh,om]=logout.split(':').map(Number);
+    let diff=((oh*60+om)-(lh*60+lm))/60;
+    if(diff<0) diff+=24;
+    updates.totalHours=diff.toFixed(2);
+  }
+  await updateDoc(doc(db,'timesheets',docId), updates);
+  closeModal();
+}
+
+window.delEntry = async function(docId) {
+  if(confirm('Delete this timesheet entry?')) {
+    await deleteDoc(doc(db,'timesheets',docId));
+  }
+}
+
+// ========== EMPLOYEES (Admin/HR/Manager) ==========
+function renderEmployees(main) {
+  main.innerHTML = `
+    <div class="page-title">Employees</div>
+    <div class="page-sub">Manage all registered employees</div>
+    <div style="margin-bottom:18px;display:flex;justify-content:flex-end;">
+      <button class="btn-sm btn-sm-primary" onclick="addEmployee()">+ Add Employee</button>
+    </div>
+    <div class="employees-grid">
+      ${employees.map(e=>`
+        <div class="emp-mini-card">
+          <div style="width:48px;height:48px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:1rem;flex-shrink:0">${e.name[0].toUpperCase()}</div>
+          <div class="emp-mini-info">
+            <div class="emp-mini-name">${e.name}</div>
+            <div class="emp-mini-id">${e.id}</div>
+            <div class="emp-mini-role">${e.designation} · ${e.role}</div>
+          </div>
+          <div class="emp-mini-actions">
+            <button class="btn-icon" onclick="editEmployee('${e.id}')">✏</button>
+            ${e.id!==currentUser.id?`<button class="btn-icon del" onclick="delEmployee('${e.id}')">✕</button>`:''}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+window.addEmployee = function() {
+  openModal(`
+    <h3>Add New Employee</h3>
+    <div class="form-row">
+      <div class="form-group"><label>Full Name *</label><input id="ne_name"/></div>
+      <div class="form-group"><label>Employee ID *</label><input id="ne_id"/></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Designation *</label><input id="ne_desig"/></div>
+      <div class="form-group"><label>Role *</label>
+        <select id="ne_role">
+          ${['Admin','Manager','Developer','Designer','QA Engineer','HR','DevOps','Employee'].map(r=>`<option>${r}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="form-group"><label>Email</label><input id="ne_email" type="email"/></div>
+    <div class="form-group"><label>Contact</label><input id="ne_contact"/></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveNewEmployee()">Add Employee</button>
+    </div>
+  `);
+}
+
+window.saveNewEmployee = async function() {
+  const name=document.getElementById('ne_name').value.trim();
+  const id=document.getElementById('ne_id').value.trim();
+  const desig=document.getElementById('ne_desig').value.trim();
+  const role=document.getElementById('ne_role').value;
+  const email=document.getElementById('ne_email').value.trim();
+  const contact=document.getElementById('ne_contact').value.trim();
+  if(!name||!id||!desig){ alert('Name, ID and Designation are required.'); return; }
+  if(employees.find(e=>e.id===id)){ alert('Employee ID already exists.'); return; }
+  await setDoc(doc(db,'employees',id), {name,id,designation:desig,role,email,contact,joined:new Date().toISOString()});
+  closeModal();
+}
+
+window.editEmployee = function(eid) {
+  const e = employees.find(x=>x.id===eid);
+  if(!e) return;
+  openModal(`
+    <h3>Edit Employee</h3>
+    <div class="form-group"><label>Full Name</label><input id="ed_name" value="${e.name}"/></div>
+    <div class="form-group"><label>Designation</label><input id="ed_desig" value="${e.designation}"/></div>
+    <div class="form-group"><label>Role</label>
+      <select id="ed_role">
+        ${['Admin','Manager','Developer','Designer','QA Engineer','HR','DevOps','Employee'].map(r=>`<option value="${r}" ${r===e.role?'selected':''}>${r}</option>`).join('')}
+      </select>
+    </div>
+    <div class="form-group"><label>Email</label><input id="ed_email" value="${e.email||''}"/></div>
+    <div class="form-group"><label>Contact</label><input id="ed_contact" value="${e.contact||''}"/></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveEditEmp('${eid}')">Save</button>
+    </div>
+  `);
+}
+
+window.saveEditEmp = async function(eid) {
+  const updates = {
+    name: document.getElementById('ed_name').value.trim(),
+    designation: document.getElementById('ed_desig').value.trim(),
+    role: document.getElementById('ed_role').value,
+    email: document.getElementById('ed_email').value.trim(),
+    contact: document.getElementById('ed_contact').value.trim()
+  };
+  await updateDoc(doc(db,'employees',eid), updates);
+  if(eid===currentUser.id) currentUser={...currentUser,...updates};
+  closeModal();
+}
+
+window.delEmployee = async function(eid) {
+  if(confirm('Remove this employee?')) {
+    await deleteDoc(doc(db,'employees',eid));
+  }
+}
+
+// ========== LEAVES ==========
+function renderLeaves(main) {
+  const isPrivileged = ['Admin','Manager','HR'].includes(currentUser.role);
+  const myLeaves = isPrivileged ? leaves : leaves.filter(l=>l.empId===currentUser.id);
+  const pending = myLeaves.filter(l=>l.status==='Pending').length;
+  const approved = myLeaves.filter(l=>l.status==='Approved').length;
+  const rejected = myLeaves.filter(l=>l.status==='Rejected').length;
+
+  main.innerHTML = `
+    <div class="page-title">Leave Management</div>
+    <div class="page-sub">${isPrivileged?'Manage all employee leave requests':'Apply and track your leaves'}</div>
+    <div class="stat-cards" style="margin-bottom:20px;">
+      <div class="stat-card"><div class="stat-card-label">Pending</div><div class="stat-card-value" style="color:var(--gold)">${pending}</div></div>
+      <div class="stat-card"><div class="stat-card-label">Approved</div><div class="stat-card-value green">${approved}</div></div>
+      <div class="stat-card"><div class="stat-card-label">Rejected</div><div class="stat-card-value" style="color:var(--danger)">${rejected}</div></div>
+      <div class="stat-card"><div class="stat-card-label">Total</div><div class="stat-card-value blue">${myLeaves.length}</div></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <h3 style="font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;">${isPrivileged?'All Leave Requests':'My Leave Requests'}</h3>
+      <button class="btn-sm btn-sm-primary" onclick="applyLeave()">+ Apply Leave</button>
+    </div>
+    ${myLeaves.length===0
+      ? `<div class="empty-state" style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:40px;">No leave requests found.</div>`
+      : myLeaves.map(l=>`
+      <div class="leave-card">
+        <div class="leave-card-header">
+          <div>
+            <div class="leave-card-name">${l.empName}</div>
+            <div class="leave-card-id">${l.empId}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="leave-type-badge">${l.leaveType}</span>
+            <span class="status-badge ${l.status==='Approved'?'status-approved':l.status==='Rejected'?'status-rejected':'status-pending'}">${l.status}</span>
+          </div>
+        </div>
+        <div class="leave-card-dates">
+          <div class="leave-date-box"><div class="leave-date-label">From</div><div class="leave-date-val">${l.fromDate}</div></div>
+          <div class="leave-date-box"><div class="leave-date-label">To</div><div class="leave-date-val">${l.toDate}</div></div>
+          <div class="leave-date-box"><div class="leave-date-label">Days</div><div class="leave-date-val">${l.days}</div></div>
+          <div class="leave-date-box"><div class="leave-date-label">Applied On</div><div class="leave-date-val">${new Date(l.appliedOn).toLocaleDateString()}</div></div>
+        </div>
+        <div class="leave-card-reason"><strong style="color:var(--muted);font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;">Reason:</strong><br/>${l.reason}</div>
+        ${l.status==='Pending' && isPrivileged ? `
+        <div class="leave-actions">
+          <button class="approve-btn" onclick="updateLeave('${l.docId}','Approved')">✓ Approve</button>
+          <button class="reject-btn" onclick="updateLeave('${l.docId}','Rejected')">✕ Reject</button>
+        </div>` : ''}
+        ${l.status!=='Pending' && l.reviewedBy ? `<div style="font-size:.78rem;color:var(--muted);margin-top:10px;">Reviewed by: ${l.reviewedBy}</div>` : ''}
+      </div>
+    `).join('')}
+  `;
+}
+
+window.applyLeave = function() {
+  openModal(`
+    <h3>Apply for Leave</h3>
+    <div class="form-row">
+      <div class="form-group"><label>Employee Name</label><input id="lv_name" value="${currentUser.name}" readonly style="opacity:.7"/></div>
+      <div class="form-group"><label>Employee ID</label><input id="lv_id" value="${currentUser.id}" readonly style="opacity:.7"/></div>
+    </div>
+    <div class="form-group"><label>Leave Type</label>
+      <select id="lv_type">
+        <option value="Casual Leave">Casual Leave</option>
+        <option value="Sick Leave">Sick Leave</option>
+        <option value="Annual Leave">Annual Leave</option>
+        <option value="Emergency Leave">Emergency Leave</option>
+        <option value="Maternity Leave">Maternity Leave</option>
+        <option value="Other">Other</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>From Date *</label><input type="date" id="lv_from"/></div>
+      <div class="form-group"><label>To Date *</label><input type="date" id="lv_to"/></div>
+    </div>
+    <div class="form-group"><label>Reason *</label>
+      <textarea id="lv_reason" placeholder="Please describe the reason for your leave..." style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 16px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:.95rem;outline:none;resize:vertical;min-height:90px;"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="submitLeave()">Submit Request</button>
+    </div>
+  `);
+}
+
+window.submitLeave = async function() {
+  const from   = document.getElementById('lv_from').value;
+  const to     = document.getElementById('lv_to').value;
+  const reason = document.getElementById('lv_reason').value.trim();
+  const type   = document.getElementById('lv_type').value;
+  if(!from||!to||!reason){ alert('Please fill all required fields.'); return; }
+  if(new Date(to) < new Date(from)){ alert('To date cannot be before From date.'); return; }
+  const days = Math.ceil((new Date(to)-new Date(from))/(1000*60*60*24))+1;
+  const leave = {
+    empId: currentUser.id, empName: currentUser.name,
+    leaveType: type, fromDate: from, toDate: to,
+    days, reason, status: 'Pending',
+    appliedOn: new Date().toISOString(), reviewedBy: null
+  };
+  await setDoc(doc(db,'leaves', currentUser.id+'_'+Date.now()), leave);
+  closeModal();
+}
+
+window.updateLeave = async function(docId, status) {
+  await updateDoc(doc(db,'leaves',docId), {
+    status, reviewedBy: currentUser.name
+  });
+}
+
+// ========== MODAL ==========
+window.openModal = function(html) {
+  document.getElementById('modalContent').innerHTML=html;
+  document.getElementById('modalOverlay').classList.add('open');
+}
+window.closeModal = function() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+document.getElementById('modalOverlay').addEventListener('click', function(e){
+  if(e.target===this) closeModal();
+});
+
+// ========== UTILS ==========
+function showErr(el, msg){ el.textContent=msg; el.style.display='block'; }
+
+function formatTime12(t24) {
+  const [h,m]=t24.split(':').map(Number);
+  const ampm=h>=12?'PM':'AM';
+  const h12=h%12||12;
+  return `${h12}:${m.toString().padStart(2,'0')} ${ampm}`;
+}
+
+function to24(t12) {
+  if(!t12) return '';
+  const cleaned = t12.trim().replace(/(\d+:\d+):\d+(\s*(AM|PM))?/i,'$1$2').trim();
+  const match = cleaned.match(/(\d+):(\d+)\s*(AM|PM)?/i);
+  if(!match) return '';
+  let h=parseInt(match[1]),m=parseInt(match[2]);
+  const ampm=(match[3]||'').toUpperCase();
+  if(ampm==='PM'&&h!==12) h+=12;
+  if(ampm==='AM'&&h===12) h=0;
+  return `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}`;
+}
+
+function parseTimeTo24Mins(timeStr) {
+  if(!timeStr) return 0;
+  const cleaned = timeStr.trim().replace(/(\d+:\d+):\d+(\s*(AM|PM))?/i,'$1$2').trim();
+  const match = cleaned.match(/(\d+):(\d+)\s*(AM|PM)?/i);
+  if(!match) return 0;
+  let h=parseInt(match[1]),m=parseInt(match[2]);
+  const ampm=(match[3]||'').toUpperCase();
+  if(ampm==='PM'&&h!==12) h+=12;
+  if(ampm==='AM'&&h===12) h=0;
+  return h*60+m;
+}
+
+function calcHours(loginStr, logoutStr) {
+  const inMins=parseTimeTo24Mins(loginStr);
+  const outMins=parseTimeTo24Mins(logoutStr);
+  let diff=(outMins-inMins)/60;
+  if(diff<0) diff+=24;
+  return diff.toFixed(2);
+}
+
+</script>
+</body>
+</html>
